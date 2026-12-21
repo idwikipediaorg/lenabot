@@ -1,0 +1,6 @@
+/target
+/config.json
+/overrides.json
+/eventStreams.json
+/translatewiki.json
+/*.tmp

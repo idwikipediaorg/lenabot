@@ -1,0 +1,13 @@
+{
+  "token": "DISCORD_BOT_TOKEN",
+  "prefix": "!",
+  "user_agent": "Lenabot/0.1.0 (https://github.com/idwikipediaorg/lenabot)",
+  "repo": "https://github.com/idwikipediaorg/lenabot",
+  "answer_bots": false,
+  "domain": "id.wikipedia.org",
+  "lang": "id",
+  "wiki": "https://id.wikipedia.org/wiki/$1",
+  "interwiki": {},
+  "translatewiki_channel": null,
+  "translatewiki_lang": null
+}
