@@ -4,6 +4,7 @@ use anyhow::Result;
 use tokio::sync::RwLock;
 
 use crate::config::{self, Config, GuildOverride, StreamFilter, StreamStore, TranslateWikiStore};
+use crate::ping::PingStore;
 
 pub type SharedState = Arc<RwLock<BotState>>;
 
@@ -12,6 +13,7 @@ pub struct BotState {
     pub overrides: HashMap<String, GuildOverride>,
     pub streams: StreamStore,
     pub translatewiki: TranslateWikiStore,
+    pub pings: PingStore,
     pub responses: HashMap<u64, u64>,
 }
 
@@ -21,12 +23,14 @@ impl BotState {
         overrides: HashMap<String, GuildOverride>,
         streams: StreamStore,
         translatewiki: TranslateWikiStore,
+        pings: PingStore,
     ) -> Self {
         Self {
             config,
             overrides,
             streams,
             translatewiki,
+            pings,
             responses: HashMap::new(),
         }
     }

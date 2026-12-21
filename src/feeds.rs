@@ -13,15 +13,16 @@ use tracing::{error, info, warn};
 
 use crate::{
     config::{self, StreamFilter, TranslateWikiLanguage},
+    ping,
     state::SharedState,
 };
 
 #[derive(Debug, Deserialize)]
-struct RecentChange {
+pub(crate) struct RecentChange {
     #[serde(default, rename = "type")]
     change_type: String,
     #[serde(default)]
-    title: String,
+    pub(crate) title: String,
     #[serde(default, deserialize_with = "deserialize_i64")]
     namespace: i64,
     #[serde(default, deserialize_with = "deserialize_string")]
@@ -35,13 +36,13 @@ struct RecentChange {
     #[serde(default, deserialize_with = "deserialize_bool")]
     patrolled: bool,
     #[serde(default, deserialize_with = "deserialize_string")]
-    server_name: String,
+    pub(crate) server_name: String,
     #[serde(default, deserialize_with = "deserialize_timestamp")]
     timestamp: String,
     #[serde(default)]
     length: ChangeLength,
     #[serde(default)]
-    revision: ChangeRevision,
+    pub(crate) revision: ChangeRevision,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -53,11 +54,11 @@ struct ChangeLength {
 }
 
 #[derive(Debug, Default, Deserialize)]
-struct ChangeRevision {
+pub(crate) struct ChangeRevision {
     #[serde(default, deserialize_with = "deserialize_i64")]
     old: i64,
     #[serde(default, deserialize_with = "deserialize_i64")]
-    new: i64,
+    pub(crate) new: i64,
 }
 
 fn deserialize_i64<'de, D>(deserializer: D) -> std::result::Result<i64, D::Error>
@@ -172,7 +173,11 @@ async fn run_event_streams(state: SharedState, http: std::sync::Arc<Http>, user_
     };
 
     loop {
-        if state.read().await.streams.subscriptions.is_empty() {
+        let has_subscriptions = {
+            let state = state.read().await;
+            !state.streams.subscriptions.is_empty() || !state.pings.subscriptions.is_empty()
+        };
+        if !has_subscriptions {
             sleep(Duration::from_secs(10)).await;
             continue;
         }
@@ -225,6 +230,11 @@ async fn run_event_streams(state: SharedState, http: std::sync::Arc<Http>, user_
                     data_lines.clear();
                     match serde_json::from_str::<RecentChange>(&payload) {
                         Ok(change) => {
+                            if let Err(error) =
+                                ping::process_change(&client, &state, &http, &change).await
+                            {
+                                warn!(%error, "Could not process report ping");
+                            }
                             if let Err(error) = send_stream_change(&state, &http, change).await {
                                 warn!(%error, "Could not process Wikimedia change event");
                             }
@@ -690,7 +700,7 @@ mod tests {
             "https://id.wikipedia.org/wiki/Talk%3ASpam_blacklist",
         );
         let embed = serde_json::to_value(embed).unwrap();
-        assert_eq!(embed["title"], "⬆️ Talk:Spam blacklist");
+        assert_eq!(embed["title"], "🔔 Talk:Spam blacklist");
         assert_eq!(embed["color"], 0x2ECC71);
         assert!(embed["description"].as_str().unwrap().contains("(+231)"));
         assert!(

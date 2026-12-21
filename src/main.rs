@@ -2,6 +2,7 @@ mod bot;
 mod config;
 mod feeds;
 mod links;
+mod ping;
 mod state;
 
 use std::sync::Arc;
@@ -32,6 +33,8 @@ async fn main() -> Result<()> {
         config::load_or_create(config::STREAMS_PATH, StreamStore::default())?;
     let mut translatewiki: TranslateWikiStore =
         config::load_or_create(config::TRANSLATEWIKI_PATH, TranslateWikiStore::default())?;
+    let pings: ping::PingStore =
+        config::load_or_create(config::PING_PATH, ping::PingStore::default())?;
     config::validate(&config)?;
     if let (Some(channel), Some(language)) = (
         config.translatewiki_channel.as_deref(),
@@ -56,6 +59,7 @@ async fn main() -> Result<()> {
         overrides,
         streams,
         translatewiki,
+        pings,
     ));
     let http = Arc::new(Http::new(&config.token));
     feeds::start(state.clone(), http, config.user_agent.clone());

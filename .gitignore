@@ -3,4 +3,5 @@
 /overrides.json
 /eventStreams.json
 /translatewiki.json
+/pingSubscriptions.json
 /*.tmp

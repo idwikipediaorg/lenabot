@@ -15,7 +15,7 @@ use tracing::{error, info};
 
 use crate::{
     config::{Config, StreamFilter},
-    links,
+    links, ping,
     state::{BotState, SharedState},
 };
 
@@ -254,6 +254,7 @@ async fn process_command(
             }
             handle_stream_command(ctx, state, message, &args).await?;
         }
+        "ping" => handle_ping_command(ctx, state, message, &args).await?,
         "tw" => {
             let Some(guild_id) = message.guild_id else {
                 send_text(
@@ -445,6 +446,103 @@ async fn handle_stream_command(
     Ok(())
 }
 
+async fn handle_ping_command(
+    ctx: &Context,
+    state: &SharedState,
+    message: &Message,
+    args: &[&str],
+) -> Result<()> {
+    let Some(guild_id) = message.guild_id else {
+        send_text(
+            &ctx.http,
+            message.channel_id,
+            "Report pings can only be managed in a server.",
+        )
+        .await?;
+        return Ok(());
+    };
+    if !can_manage_guild(ctx, message, guild_id).await {
+        send_text(
+            &ctx.http,
+            message.channel_id,
+            "You need Manage Server permission to manage report pings.",
+        )
+        .await?;
+        return Ok(());
+    }
+
+    match (args.get(1).copied(), args.get(2).copied()) {
+        (Some("subscribe"), Some(alias)) if args.len() == 4 => {
+            if !ping::supported_pages().contains(&alias) {
+                anyhow::bail!("Unknown ping page `{alias}`. Supported pages: iptv, ips");
+            }
+            let target = ping::parse_target(args[3])?;
+            let user_agent = state.read().await.config.user_agent.clone();
+            let client = reqwest::Client::builder()
+                .user_agent(&user_agent)
+                .build()
+                .context("Creating Wiki API client for report subscription")?;
+            ping::subscribe(
+                &client,
+                &user_agent,
+                state,
+                message.channel_id.get(),
+                alias,
+                target,
+            )
+            .await?;
+            send_text(
+                &ctx.http,
+                message.channel_id,
+                &format!("Subscribed this channel to `{alias}` reports with the configured mention target."),
+            )
+            .await?;
+        }
+        (Some("unsubscribe"), Some(alias)) => {
+            if !ping::supported_pages().contains(&alias) {
+                anyhow::bail!("Unknown ping page `{alias}`. Supported pages: iptv, ips");
+            }
+            let removed = state
+                .write()
+                .await
+                .pings
+                .unsubscribe(alias, message.channel_id.get())?;
+            let response = if removed {
+                format!("Unsubscribed this channel from `{alias}` reports.")
+            } else {
+                format!("This channel was not subscribed to `{alias}` reports.")
+            };
+            send_text(&ctx.http, message.channel_id, &response).await?;
+        }
+        (Some("list"), _) => {
+            let aliases = state
+                .read()
+                .await
+                .pings
+                .list_for_channel(message.channel_id.get());
+            let response = if aliases.is_empty() {
+                "This channel has no report-ping subscriptions. Supported pages: `iptv`, `ips`."
+                    .to_owned()
+            } else {
+                format!(
+                    "Report-ping subscriptions in this channel: {}",
+                    aliases.join(", ")
+                )
+            };
+            send_text(&ctx.http, message.channel_id, &response).await?;
+        }
+        _ => {
+            send_text(
+                &ctx.http,
+                message.channel_id,
+                "Usage: `!wiki ping subscribe <iptv|ips> <role|user>:<ID>`, `!wiki ping unsubscribe <iptv|ips>`, or `!wiki ping list`",
+            )
+            .await?;
+        }
+    }
+    Ok(())
+}
+
 fn parse_stream_filter(arguments: &[&str]) -> Result<StreamFilter> {
     let mut filter = StreamFilter::default();
     for argument in arguments {
@@ -519,8 +617,16 @@ fn help(config: &Config) -> String {
          Commands use `{}` as the prefix:\n\
          `{}wiki config set <key> <value>` / `{}wiki config reset <key>` (Manage Server)\n\
          `{}wiki stream open|close title <page>` or `namespace <id>`; `{}wiki stream list`\n\
+         `{}wiki ping subscribe <iptv|ips> <role|user>:<ID>`; `{}wiki ping unsubscribe|list`\n\
          `{}wiki tw watch|stop <language>` (Manage Server)",
-        config.prefix, config.prefix, config.prefix, config.prefix, config.prefix, config.prefix,
+        config.prefix,
+        config.prefix,
+        config.prefix,
+        config.prefix,
+        config.prefix,
+        config.prefix,
+        config.prefix,
+        config.prefix,
     )
 }
 

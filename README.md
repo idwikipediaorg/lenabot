@@ -46,6 +46,10 @@ Keep the token private. The bot uses the configured User-Agent for MediaWiki ser
 !wiki stream open namespace 0
 !wiki stream list
 !wiki stream close title Main Page
+!wiki ping subscribe iptv role:123456789012345678
+!wiki ping subscribe ips user:123456789012345678
+!wiki ping list
+!wiki ping unsubscribe iptv
 !wiki tw watch fr
 !wiki tw stop fr
 ```
@@ -54,4 +58,6 @@ Stream and TranslateWiki subscriptions are configured for the channel where the 
 
 Bot command/help text is currently English; localized strings from the original bot have not been ported yet. The `lang` setting is retained in configuration for compatibility and future localization.
 
-`overrides.json`, `eventStreams.json`, and `translatewiki.json` are created automatically and persist server settings, stream subscriptions, and per-channel notification cursors. Keep these files in the bot's working directory and back them up with the config.
+Report pings are managed per channel by a server manager and stored in `pingSubscriptions.json`. Subscribe with a role or user ID, such as `!wiki ping subscribe iptv role:123456789012345678` or `!wiki ping subscribe ips user:123456789012345678`; repeating subscribe updates the mention target without resetting its revision cursor. `iptv` watches the ongoing sockpuppet-investigation page for added `* {{Vandal-m|` lines; `ips` watches the vandalism-intervention page for added `{{IPSstatusentry|` lines. Each new subscription starts from the page's current revision so it does not alert for earlier reports. Matching additions mention only the configured role or user, with links to the page and edit. The bot needs permission to mention the configured role, and the role/user ID must belong to the server.
+
+`overrides.json`, `eventStreams.json`, `translatewiki.json`, and `pingSubscriptions.json` are created automatically and persist server settings, stream subscriptions, and per-channel notification cursors. Keep these files in the bot's working directory and back them up with the config.

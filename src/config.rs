@@ -7,6 +7,7 @@ pub const CONFIG_PATH: &str = "config.json";
 pub const OVERRIDES_PATH: &str = "overrides.json";
 pub const STREAMS_PATH: &str = "eventStreams.json";
 pub const TRANSLATEWIKI_PATH: &str = "translatewiki.json";
+pub const PING_PATH: &str = "pingSubscriptions.json";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
