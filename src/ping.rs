@@ -13,12 +13,12 @@ use crate::{config, feeds::RecentChange, state::SharedState};
 
 const PAGES: [PingPage; 2] = [
     PingPage {
-        alias: "iptv",
+        alias: "ips",
         title: "Wikipedia:Investigasi pengguna siluman/Kasus/Sedang berjalan",
         marker: "{{IPSstatusentry|",
     },
     PingPage {
-        alias: "ips",
+        alias: "iptv",
         title: "Wikipedia:Intervensi pengurus terhadap vandalisme",
         marker: "* {{Vandal-m|",
     },
