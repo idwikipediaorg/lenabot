@@ -15,12 +15,12 @@ const PAGES: [PingPage; 2] = [
     PingPage {
         alias: "iptv",
         title: "Wikipedia:Investigasi pengguna siluman/Kasus/Sedang berjalan",
-        marker: "* {{Vandal-m|",
+        marker: "{{IPSstatusentry|",
     },
     PingPage {
         alias: "ips",
         title: "Wikipedia:Intervensi pengurus terhadap vandalisme",
-        marker: "{{IPSstatusentry|",
+        marker: "* {{Vandal-m|",
     },
 ];
 
