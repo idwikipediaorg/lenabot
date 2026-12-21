@@ -324,6 +324,11 @@ fn recent_change_embed(change: &RecentChange, page_url: &str) -> CreateEmbed {
     let contributions_url =
         format!("https://{domain}/w/index.php?title=Special:Contributions/{encoded_user}");
     let byte_diff = change.length.new.saturating_sub(change.length.old);
+    let color = match byte_diff.cmp(&0) {
+        std::cmp::Ordering::Greater => 0x2ECC71,
+        std::cmp::Ordering::Less => 0xE74C3C,
+        std::cmp::Ordering::Equal => 0x95A5A6,
+    };
     let mut description = format!(
         "[diff]({diff_url}) · ({byte_diff:+}) · [{}]({user_url}) ([talk]({talk_url}) | [contribs]({contributions_url}))",
         escape_markdown(&change.user)
@@ -333,8 +338,8 @@ fn recent_change_embed(change: &RecentChange, page_url: &str) -> CreateEmbed {
     }
 
     let mut embed = CreateEmbed::new()
-        .color(0x00A884)
-        .title(format!("⬆️ {title}"))
+        .color(color)
+        .title(format!("🔔 {title}"))
         .url(page_url)
         .description(description)
         .footer(CreateEmbedFooter::new("Wikimedia recent changes"));
@@ -686,7 +691,7 @@ mod tests {
         );
         let embed = serde_json::to_value(embed).unwrap();
         assert_eq!(embed["title"], "⬆️ Talk:Spam blacklist");
-        assert_eq!(embed["color"], 0x00A884);
+        assert_eq!(embed["color"], 0x2ECC71);
         assert!(embed["description"].as_str().unwrap().contains("(+231)"));
         assert!(
             embed["description"]
@@ -701,6 +706,25 @@ mod tests {
                 .contains("Requesting additions")
         );
         assert_eq!(embed["timestamp"], "2026-12-17T07:45:00Z");
+    }
+
+    #[test]
+    fn recent_change_embed_color_matches_byte_delta() {
+        for (old, new, expected_color) in [
+            (100, 572, 0x2ECC71),
+            (100, 91, 0xE74C3C),
+            (100, 100, 0x95A5A6),
+        ] {
+            let change: RecentChange = serde_json::from_value(serde_json::json!({
+                "server_name": "id.wikipedia.org",
+                "length": { "old": old, "new": new }
+            }))
+            .unwrap();
+            let embed =
+                serde_json::to_value(recent_change_embed(&change, "https://id.wikipedia.org"))
+                    .unwrap();
+            assert_eq!(embed["color"], expected_color);
+        }
     }
 
     #[test]
