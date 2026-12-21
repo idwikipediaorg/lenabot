@@ -331,17 +331,12 @@ async fn handle_stream_command(
 ) -> Result<()> {
     match (args.get(1).copied(), args.get(2).copied()) {
         (Some("open"), Some("title")) if args.len() >= 4 => {
-            let separator = args.iter().position(|argument| argument.starts_with("--"));
-            let target_end = separator.unwrap_or(args.len());
-            let title = args[3..target_end].join(" ");
+            let (target, filters) = split_stream_target_and_filters(&args[3..]);
+            let title = target.join(" ");
             if title.is_empty() {
                 anyhow::bail!("A page title is required");
             }
-            let filter = parse_stream_filter(
-                separator
-                    .map(|index| &args[index + 1..])
-                    .unwrap_or_default(),
-            )?;
+            let filter = parse_stream_filter(filters)?;
             let mut filter = filter;
             filter.domain = state
                 .read()
@@ -361,19 +356,14 @@ async fn handle_stream_command(
             .await?;
         }
         (Some("open"), Some("namespace")) if args.len() >= 4 => {
-            let separator = args.iter().position(|argument| argument.starts_with("--"));
-            let target_end = separator.unwrap_or(args.len());
-            if target_end != 4 {
+            let (target, filters) = split_stream_target_and_filters(&args[3..]);
+            if target.len() != 1 {
                 anyhow::bail!("A namespace stream takes one numeric namespace ID");
             }
-            let namespace = args[3]
+            let namespace = target[0]
                 .parse::<i64>()
                 .context("Namespace must be a numeric MediaWiki namespace ID")?;
-            let filter = parse_stream_filter(
-                separator
-                    .map(|index| &args[index + 1..])
-                    .unwrap_or_default(),
-            )?;
+            let filter = parse_stream_filter(filters)?;
             let mut filter = filter;
             filter.domain = state
                 .read()
@@ -422,8 +412,11 @@ async fn handle_stream_command(
             let state = state.read().await;
             let mut entries = Vec::new();
             for (key, channels) in &state.streams.subscriptions {
-                if channels.contains_key(&message.channel_id.get().to_string()) {
-                    entries.push(key.clone());
+                if let Some(filter) = channels.get(&message.channel_id.get().to_string()) {
+                    entries.push(format!(
+                        "{key} (domain={}, bot={}, minor={}, type={})",
+                        filter.domain, filter.bot, filter.minor, filter.change_type
+                    ));
                 }
             }
             entries.sort();
@@ -543,6 +536,22 @@ async fn handle_ping_command(
     Ok(())
 }
 
+fn split_stream_target_and_filters<'a>(arguments: &'a [&'a str]) -> (&'a [&'a str], &'a [&'a str]) {
+    let Some(separator) = arguments
+        .iter()
+        .position(|argument| argument.starts_with("--"))
+    else {
+        return (arguments, &[]);
+    };
+
+    let filter_start = if arguments[separator] == "--" {
+        separator + 1
+    } else {
+        separator
+    };
+    (&arguments[..separator], &arguments[filter_start..])
+}
+
 fn parse_stream_filter(arguments: &[&str]) -> Result<StreamFilter> {
     let mut filter = StreamFilter::default();
     for argument in arguments {
@@ -657,18 +666,22 @@ mod tests {
 
     #[test]
     fn parses_double_dash_key_value_filter_tokens() {
-        let filter = parse_stream_filter(&["--bot=true"]).unwrap();
+        let args = ["Main", "Page", "--bot=true", "--type=edit"];
+        let (target, filters) = split_stream_target_and_filters(&args);
+        assert_eq!(target.join(" "), "Main Page");
+        let filter = parse_stream_filter(filters).unwrap();
         assert!(filter.bot);
+        assert_eq!(filter.change_type, "edit");
+    }
 
-        let args = ["open", "title", "Main", "Page", "--bot=true"];
-        let separator = args.iter().position(|argument| argument.starts_with("--"));
-        let title = args[2..separator.unwrap()].join(" ");
-        assert_eq!(title, "Main Page");
-        assert!(
-            parse_stream_filter(&args[separator.unwrap()..])
-                .unwrap()
-                .bot
-        );
+    #[test]
+    fn parses_legacy_separated_stream_filter_tokens() {
+        let args = ["Main", "Page", "--", "bot=true", "type=edit"];
+        let (target, filters) = split_stream_target_and_filters(&args);
+        assert_eq!(target.join(" "), "Main Page");
+        let filter = parse_stream_filter(filters).unwrap();
+        assert!(filter.bot);
+        assert_eq!(filter.change_type, "edit");
     }
 
     #[test]

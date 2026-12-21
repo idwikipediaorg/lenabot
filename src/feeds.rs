@@ -738,6 +738,23 @@ mod tests {
     }
 
     #[test]
+    fn bot_filter_includes_bot_events_without_excluding_regular_edits() {
+        let bot_change: RecentChange =
+            serde_json::from_str(r#"{"type":"edit","bot":true}"#).unwrap();
+        let regular_change: RecentChange =
+            serde_json::from_str(r#"{"type":"edit","bot":false}"#).unwrap();
+        let include_bots = StreamFilter {
+            bot: true,
+            ..StreamFilter::default()
+        };
+        let exclude_bots = StreamFilter::default();
+        assert!(matches_filter(&include_bots, &bot_change));
+        assert!(matches_filter(&include_bots, &regular_change));
+        assert!(!matches_filter(&exclude_bots, &bot_change));
+        assert!(matches_filter(&exclude_bots, &regular_change));
+    }
+
+    #[test]
     fn parses_new_page_event_with_null_previous_revision_and_length() {
         let change: RecentChange = serde_json::from_str(
             r#"{
